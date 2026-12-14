@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 mod media;
 mod player;
+mod runtime;
 mod ui;
 use media::{Clip, Info};
 use player::Player;
@@ -1117,6 +1118,14 @@ fn report(u: &App, r: Res<()>) {
     }
 }
 fn main() -> Result<(), slint::PlatformError> {
+    if let Err(error) = runtime::ensure() {
+        rfd::MessageDialog::new()
+            .set_title("Klipra setup failed")
+            .set_level(rfd::MessageLevel::Error)
+            .set_description(format!("{error}\n\nCheck your connection, free space and folder permissions. Relaunch Klipra to retry."))
+            .show();
+        return Ok(());
+    }
     let u = App::new()?;
     let state = Rc::new(RefCell::new(Editor {
         volume: 100,

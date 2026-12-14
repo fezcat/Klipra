@@ -1,15 +1,26 @@
 # <img src="src/k.png" width="32" height="32" alt=""> Klipra
 
-Klipra is a compact video trimmer for Windows x64, built with Rust and Slint. Trim a single selection, combine clips from multiple videos, or export each clip as a separate file.
+Trim a video, combine clips from multiple sources, or save each clip separately on Windows x64.
+
+[![Download for Windows](https://img.shields.io/badge/Download_for_Windows-176B58?style=for-the-badge)](https://github.com/fezcat/Klipra/releases/latest/download/Klipra-Setup.exe) &nbsp; [**Portable ZIP**](https://github.com/fezcat/Klipra/releases/latest/download/Klipra-Portable.zip) &nbsp; [All releases](https://github.com/fezcat/Klipra/releases)
+
+<a href="https://slint.dev/"><img src="https://raw.githubusercontent.com/slint-ui/slint/5d235f5fbf237c74d18c1c6af4dd1821fe46acd0/logo/MadeWithSlint-logo-whitebg.png" width="148" alt="Made with Slint"></a>
+
+**Windows 10 or 11 (x64) · Unsigned builds.** Windows may show an unknown publisher warning. Download from the official release links above.
+
+Run **Klipra-Setup.exe** to install for your account, or extract **Klipra-Portable.zip** to a writable folder and run **Klipra.exe**.
+
+**First launch requires internet access for a download of about 165 MB.** A setup window opens while Klipra downloads missing media tools (FFmpeg, FFprobe, and libmpv) and checks each archive’s [SHA-256 hash](THIRD_PARTY.md#verify-the-windows-downloads) before extraction. If setup is interrupted, reconnect and restart Klipra. Once the tools are in place, you can edit offline.
 
 ![Klipra editor with the video preview, timeline, and clip list](docs/images/klipra.png)
 
-## Trim a video
+## Quick start
 
 1. Drop a video into the window or choose **Add video**.
-2. Drag the selection handles on the timeline to set the start and end. For a single cut, leave **Clips** empty. For multiple cuts, choose **Add clip** for each range. Once the list has entries, only those clips are exported.
-3. Choose **Save losslessly** to copy the original streams without re-encoding. The output may start earlier or end later to align with keyframes.
-4. When the export finishes, choose **Open folder** to find your files.
+2. Drag the green handles to set the start and end. For multiple cuts, choose **Add clip** for each range.
+3. Choose **Save losslessly** for a quick copy, or **Options… → Exact → Start export** for precise cuts. Choose **Open folder** when the export finishes.
+
+With an empty **Clips** list, Klipra exports the current selection. Once you add a clip, only the listed clips are exported. Lossless cuts may start earlier or end later to align with keyframes.
 
 To resume editing later, use **Save project** and **Open project**. Keep the original videos in place.
 
@@ -32,21 +43,11 @@ Choose **Browse** to set the destination, then **Start export**. Klipra leaves e
 
 Install [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the **Desktop development with C++** workload and Windows SDK. Install the stable x64 MSVC Rust toolchain with [rustup](https://rustup.rs/).
 
-Download the two runtime archives and [verify their checksums](THIRD_PARTY.md#verify-the-windows-downloads). Create the following folders in the repository root.
-
-| Download | Files to extract | Destination |
-| --- | --- | --- |
-| [FFmpeg 8.1.1 full shared](https://github.com/GyanD/codexffmpeg/releases/download/8.1.1/ffmpeg-8.1.1-full_build-shared.7z) | `ffmpeg.exe`, `ffprobe.exe`, and all DLLs from `bin` | `runtime\tools\` |
-| [libmpv 0.42.0 x64 LGPL](https://github.com/mpv-player/mpv/releases/download/v0.42.0/libmpv-v0.42.0-x86_64-w64-mingw32-lgpl.zip) | `libmpv-2.dll` | `runtime\` |
-
-Run these commands in PowerShell from the repository root. Cargo downloads Rust dependencies on the first build.
+Run these commands in PowerShell from the repository root. Cargo downloads Rust dependencies on the first build. Launch Klipra once to set up the [media tools](THIRD_PARTY.md#media-tools).
 
 ```powershell
 cargo build --locked --release
 if ($LASTEXITCODE) { throw 'Build failed' }
-Copy-Item .\runtime\libmpv-2.dll .\target\release\ -Force
-New-Item -ItemType Directory -Force .\target\release\tools | Out-Null
-Copy-Item .\runtime\tools\* .\target\release\tools\ -Force
 & .\target\release\Klipra.exe
 ```
 
@@ -55,7 +56,7 @@ Copy-Item .\runtime\tools\* .\target\release\tools\ -Force
 The integration tests generate short videos with FFmpeg to check cut boundaries, clip ordering, cancellation, and output resolution.
 
 ```powershell
-$env:KLIPRA_RUNTIME_DIR = (Resolve-Path .\runtime).Path
+$env:KLIPRA_RUNTIME_DIR = (Resolve-Path .\target\release).Path
 cargo test --locked --release --test media
 ```
 
