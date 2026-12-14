@@ -57,6 +57,10 @@ component Btn inherits Rectangle {
     in property <length> fs: 14px * Typography.scale;
     in property <length> side: 16px;
     callback tap();
+    accessible-role:button;
+    accessible-label:root.label;
+    accessible-enabled:root.enabled;
+    accessible-action-default=>{if root.enabled {root.tap();}}
     min-width: 24px;
     preferred-height: 30px;
     background: area.pressed ? #455856 : area.has-hover ? (accent ? #82f0d7 : #33383a) : accent ? #60e7c4 : flat ? transparent : #292b2e;
@@ -183,25 +187,25 @@ export component App inherits Window {
             Image {source: @image-url("k.png"); width: 26px; image-fit: contain; }
             Label {text: "Klipra"; font-size: 21px * Typography.scale; font-weight: 600; width: 100px;}
             Rectangle {}
-            Btn {label: "Proje aç"; glyph:"open"; width: 91px; flat:true; tap=>{root.action("project",0);} }
-            Btn {label: "Projeyi kaydet"; glyph:"save"; width: 131px; enabled:root.ready; tap=>{root.action("save",0);} }
+            Btn {label: "Open project"; glyph:"open"; width: 105px; flat:true; tap=>{root.action("project",0);} }
+            Btn {label: "Save project"; glyph:"save"; width: 117px; enabled:root.ready; tap=>{root.action("save",0);} }
         }
         HorizontalLayout {spacing: 3px; padding-left: 2px; padding-right: 3px;
             Rectangle {background: #18191a; border-radius: 7px; border-width: 1px; border-color: #363738; horizontal-stretch: 73;
                 VerticalLayout {padding: 10px; spacing: 7px;
                     HorizontalLayout {height: 31px; spacing: 6px;
-                        Btn {label: "Video ekle"; glyph:"add"; width: 105px; accent:true; tap=>{root.action("add",0);}}
+                        Btn {label: "Add video"; glyph:"add"; width: 105px; accent:true; tap=>{root.action("add",0);}}
                         source-box := Rectangle {
                             width:265px;border-radius:6px;border-width:1px;
                             border-color:root.menu-open || source-hit.has-hover || source-keys.has-focus ? #60e7c4 : root.ready ? #47796f : #42464a;
                             background:root.ready ? #20332f : #222427;
-                            accessible-role:combobox;accessible-label:"Kaynak video";accessible-value:source-name.text;
+                            accessible-role:combobox;accessible-label:"Source video";accessible-value:source-name.text;
                             accessible-enabled:root.ready;accessible-expandable:true;accessible-expanded:root.menu-open;
                             accessible-action-expand=>{root.open-sources();}
                             Glyph {x:9px;width:17px;name:"play";ink:root.ready ? #69f0ca : #99a2aa;}
                             source-name := Label {x:33px;width:parent.width - 66px;font-weight:600;
                                 color:root.ready ? #f5fffb : #b6bec2;
-                                text:root.current >= 0 && root.current < root.sources.length ? root.sources[root.current] : "Kaynak video";}
+                                text:root.current >= 0 && root.current < root.sources.length ? root.sources[root.current] : "Source video";}
                             Glyph {x:parent.width - 27px;width:19px;side:18px;name:root.menu-open ? "more" : "less";ink:root.ready ? #69f0ca : #99a2aa;}
                             source-keys := FocusScope {
                                 enabled:root.ready;
@@ -221,30 +225,30 @@ export component App inherits Window {
                             source-hit := TouchArea {enabled:root.ready;mouse-cursor:pointer;clicked=>{root.open-sources();}
                                 scroll-event(ev)=>{if abs(ev.delta-y) >= 2px {root.choose-source(root.current + (ev.delta-y < 0px ? 1 : -1));}return accept;}}
                         }
-                        Btn {glyph:"trash"; flat:true; width:31px; enabled:root.ready;tap=>{root.action("remove",root.current);}}
+                        Btn {glyph:"trash";accessible-label:"Remove source video"; flat:true; width:31px; enabled:root.ready;tap=>{root.action("remove",root.current);}}
                         Rectangle {}
                         Label {text:root.info; color:#bfc0c1; font-size:14px * Typography.scale; horizontal-alignment:right;}
                     }
                     screen := Rectangle {background:#0b0c0d; vertical-stretch:1; clip:true;
                         Image {x:0px;y:0px;width:100%;height:100%;source:root.preview; image-fit:contain;}
                         if !root.ready: VerticalLayout {alignment:center;spacing:10px;
-                            Label {text:"Video ekle";font-size:21px * Typography.scale;font-weight:600;horizontal-alignment:center;}
-                            Label {text:"Dosya seçmek için tıklayın veya videoyu buraya bırakın";color:#afb1b4;horizontal-alignment:center;}
+                            Label {text:"Add video";font-size:21px * Typography.scale;font-weight:600;horizontal-alignment:center;}
+                            Label {text:"Click to choose a video or drop one here";color:#afb1b4;horizontal-alignment:center;}
                         }
                         TouchArea {mouse-cursor:pointer;clicked=>{root.action(root.ready ? "play" : "add",0);}}
                     }
                     HorizontalLayout {height:30px;spacing:3px;
-                        for b[i] in [root.playing ? "pause" : "play","stop","prev","next"]: Btn {width:31px;glyph:b;side:16px;flat:true;enabled:root.ready;tap=>{root.action("control",i);}}
+                        for b[i] in [root.playing ? "pause" : "play","stop","prev","next"]: Btn {width:31px;glyph:b;side:16px;flat:true;enabled:root.ready;tap=>{root.action("control",i);}
+                            accessible-label:[root.playing ? "Pause" : "Play","Stop","Previous frame","Next frame"][i];}
                         Rectangle {width:218px;border-radius:5px;border-color:#393c3f;border-width:1px;background:#141618;
                             Label {text:root.clock;font-family:"Consolas";font-size:14px * Typography.scale;horizontal-alignment:center;}
                         }
                         Rectangle {width:8px;}
                         speaker := Btn {glyph:root.level == 0 ? "muted" : "sound";flat:true;width:24px;side:16px;
-                            accessible-role:button;accessible-label:root.level == 0 ? "Sesi aç" : "Sessize al";
+                            accessible-label:root.level == 0 ? "Unmute" : "Mute";
                             tap=>{root.set-audio(root.level == 0 ? root.previous-level : 0);}
-                            accessible-action-default=>{self.tap();}
                         }
-                        audio := Slider {minimum:0;maximum:100;value:100;width:91px;
+                        audio := Slider {minimum:0;maximum:100;value:100;width:91px;accessible-label:"Volume";
                             changed(v)=>{root.volume(round(v));}
                             released(v)=>{if round(v) > 0 {root.previous-level=round(v);}}
                         }
@@ -330,36 +334,37 @@ export component App inherits Window {
                         }
                     }
                     HorizontalLayout {height:34px;spacing:8px;
-                        for txt[i] in ["Başlangıç","Bitiş"]: HorizontalLayout {spacing:6px;
+                        for txt[i] in ["Start","End"]: HorizontalLayout {spacing:6px;
                             Label {text:txt;width:i == 0 ? 65px : 32px;color:#d4d7da;}
                             Rectangle {background:#131517;border-radius:6px;border-width:1px;border-color:#404449;width:129px;
                                 Label {x:0px;width:103px;text:i == 0 ? root.start-time : root.end-time;horizontal-alignment:center;font-family:"Consolas";font-size:14px * Typography.scale;}
                                 TouchArea {x:0px;width:103px;enabled:root.ready;mouse-cursor:pointer;clicked=>{root.action("mark",i);}}
                                 Rectangle {x:103px;y:5px;height:parent.height - 10px;width:1px;background:#383b3e;}
                                 VerticalLayout {x:104px;width:24px;height:parent.height;
-                                    Btn {glyph:"more";side:16px;flat:true;enabled:root.ready;tap=>{root.action("step",i * 2);}}
-                                    Btn {glyph:"less";side:16px;flat:true;enabled:root.ready;tap=>{root.action("step",i * 2 + 1);}}
+                                    Btn {glyph:"more";accessible-label:txt + " one frame later";side:16px;flat:true;enabled:root.ready;tap=>{root.action("step",i * 2);}}
+                                    Btn {glyph:"less";accessible-label:txt + " one frame earlier";side:16px;flat:true;enabled:root.ready;tap=>{root.action("step",i * 2 + 1);}}
                                 }
                             }
                         }
                         Rectangle {}
-                        Btn {label:"Bölüm ekle";glyph:"add";width:111px;enabled:root.ready;tap=>{root.action("clip",0);}}
+                        Btn {label:"Add clip";glyph:"add";width:111px;enabled:root.ready;tap=>{root.action("clip",0);}}
                     }
                 }
             }
             Rectangle {background:#18191a;border-width:1px;border-color:#363738;border-radius:7px;width:27%;
                 VerticalLayout {padding:10px;spacing:7px;
-                    Label {text:"Bölümler";font-size:19px * Typography.scale;font-weight:600;height:31px;}
+                    Label {text:"Clips";font-size:19px * Typography.scale;font-weight:600;height:31px;}
                     Rectangle {height:1px;background:#363738;}
                     ScrollView {vertical-stretch:1;
                         VerticalLayout {spacing:7px;alignment:start;
-                            if root.rows.length == 0: Label {text:"Seçtiğiniz bölümler burada görünür.";color:#b6babe;height:55px;horizontal-alignment:center;}
+                            if root.rows.length == 0: Label {text:"Your clips will appear here.";color:#b6babe;height:55px;horizontal-alignment:center;}
                             for r[i] in root.rows: Rectangle {background:#222426;border-radius:7px;border-color:#393c3f;border-width:1px;height:104px;
                                 TouchArea {mouse-cursor:pointer;clicked=>{root.action("activate",i);}}
                                 VerticalLayout {padding:8px;spacing:4px;
                                     HorizontalLayout {height:24px;spacing:2px;
                                         Label {text:r.title;font-size:14px * Typography.scale;font-weight:600;horizontal-stretch:1;}
-                                        for icon[j] in ["up","down","trash"]: Btn {glyph:icon;width:25px;side:15px;flat:true;enabled:j == 0 ? i > 0 : j == 1 ? i + 1 < root.rows.length : true;tap=>{root.action("order",i * 3 + j);}}
+                                        for icon[j] in ["up","down","trash"]: Btn {glyph:icon;width:25px;side:15px;flat:true;enabled:j == 0 ? i > 0 : j == 1 ? i + 1 < root.rows.length : true;tap=>{root.action("order",i * 3 + j);}
+                                            accessible-label:["Move clip up","Move clip down","Remove clip"][j];}
                                     }
                                     HorizontalLayout {height:42px;spacing:10px;
                                         Image {source:r.thumb;width:75px;image-fit:contain;}
@@ -376,14 +381,14 @@ export component App inherits Window {
                             }
                         }
                     }
-                    if root.multiple: Toggle {label:"Bölümleri birleştir";checked <=> root.joined;height:19px;}
+                    if root.multiple: Toggle {label:"Merge clips";checked <=> root.joined;height:19px;}
                     if root.ready: Rectangle {height:1px;background:#363738;}
                     if root.ready: Label {text:root.summary;font-size:16px * Typography.scale;font-weight:600;height:20px;}
-                    if root.draft: Label {text:"Seçim eklenmedi. Yalnızca liste kaydedilir.";font-size:13px * Typography.scale;color:#ffc090;height:19px;}
-                    if root.trimmed: Label {text:"Kayıpsız kesimde sınırlar genişleyebilir.";font-size:13px * Typography.scale;color:#c1c3c4;height:17px;}
+                    if root.draft: Label {text:"Selection not added. Only listed clips are saved.";font-size:13px * Typography.scale;color:#ffc090;height:19px;}
+                    if root.trimmed: Label {text:"Lossless cuts may extend to keyframes.";font-size:13px * Typography.scale;color:#c1c3c4;height:17px;}
                     if root.ready: HorizontalLayout {height:37px;spacing:7px;
-                        Btn {label:"Kayıpsız kaydet";glyph:"export";side:17px;accent:true;horizontal-stretch:1;enabled:root.ready && !root.busy;tap=>{root.action("lossless",0);}}
-                        Btn {label:"Seçenekler…";width:104px;enabled:root.ready && !root.busy;tap=>{root.action("export",0);}}
+                        Btn {label:"Save losslessly";glyph:"export";side:17px;accent:true;horizontal-stretch:1;enabled:root.ready && !root.busy;tap=>{root.action("lossless",0);}}
+                        Btn {label:"Options…";width:104px;enabled:root.ready && !root.busy;tap=>{root.action("export",0);}}
                     }
                 }
             }
@@ -408,7 +413,7 @@ export component App inherits Window {
                         height:root.item-height;border-radius:4px;
                         background:i == root.current ? #235347 : hover.has-hover ? #3b474b : root.menu-index == i ? #303e41 : transparent;
                         border-width:root.menu-index == i && i != root.current ? 1px : 0px;border-color:#66daba;
-                        accessible-role:list-item;accessible-label:i == root.current ? "Seçili, " + value : value;
+                        accessible-role:list-item;accessible-label:i == root.current ? "Selected, " + value : value;
                         if i == root.current: Glyph {x:8px;width:17px;side:16px;name:"tick";ink:#76f6d5;}
                         Label {x:31px;width:parent.width - 43px;text:value;font-weight:i == root.current ? 600 : 400;color:i == root.current ? #c6ffef : #f1f3f5;}
                         hover := TouchArea {mouse-cursor:pointer;clicked=>{root.choose-source(i);}}
@@ -424,17 +429,17 @@ export component App inherits Window {
             width:570px;height:root.options ? (root.multiple ? 441px : 405px) : root.busy ? 268px : root.done ? 225px + (root.saved-ranges.length > 0 ? 59px + min(6,root.saved-ranges.length) * 29px : 0px) : 290px;
             border-radius:12px;border-width:1px;border-color:#494f52;background:#1a1c1e;
             VerticalLayout {padding:20px;spacing:8px;
-                Label {text:root.done ? (root.direct ? "Kayıpsız kaydedildi" : "Kayıt tamamlandı") : root.busy ? (root.cancelling ? "Kayıt iptal ediliyor…" : root.direct ? "Kayıpsız kaydediliyor" : "Video kaydediliyor") : root.direct ? "Kayıpsız kayıt yapılamadı" : "Kayıt seçenekleri";
+                Label {text:root.done ? (root.direct ? "Saved losslessly" : "Export complete") : root.busy ? (root.cancelling ? "Cancelling export…" : root.direct ? "Saving losslessly…" : "Exporting video…") : root.direct ? "Lossless export failed" : "Export options";
                     height:26px;font-size:21px * Typography.scale;font-weight:600;}
                 Rectangle {height:36px;border-radius:6px;background:#1e3632;
                     Label {x:11px;width:parent.width - 22px;text:root.export-scope;color:#8cebd3;font-weight:600;}
                 }
                 if root.done && root.saved-ranges.length > 0: VerticalLayout {spacing:4px;
-                    Label {text:"Sınırlar anahtar karelere genişletildi. Projedeki seçimler değişmedi.";height:23px;color:#e3c88e;}
+                    Label {text:"Cuts were extended to keyframes. Your original selections are unchanged.";height:23px;color:#e3c88e;}
                     HorizontalLayout {height:20px;spacing:8px;
-                        Label {text:"Bölüm";width:57px;color:#b7bec2;}
-                        Label {text:"Seçilen aralık";width:220px;color:#b7bec2;}
-                        Label {text:"Kaydedilen aralık";font-weight:600;}
+                        Label {text:"Clip";width:57px;color:#b7bec2;}
+                        Label {text:"Selected range";width:220px;color:#b7bec2;}
+                        Label {text:"Exported range";font-weight:600;}
                     }
                     ScrollView {height:min(6,root.saved-ranges.length) * 29px;horizontal-scrollbar-policy:always-off;
                         VerticalLayout {alignment:start;
@@ -450,15 +455,15 @@ export component App inherits Window {
                 }
                 if root.phase == ExportPhase.failed: Label {text:root.export-note;color:#ffa58c;wrap:word-wrap;height:58px;}
                 if root.options: VerticalLayout {spacing:6px;
-                    Choice {caption:"Dosya biçimi";choices:["MP4","MKV","MOV"];active:root.container;select(i)=>{root.action("format",i);}}
-                    Choice {caption:"Kesim";choices:["Kesin","Kayıpsız"];active:root.exact ? 0 : 1;
+                    Choice {caption:"File format";choices:["MP4","MKV","MOV"];active:root.container;select(i)=>{root.action("format",i);}}
+                    Choice {caption:"Cut mode";choices:["Exact","Lossless"];active:root.exact ? 0 : 1;
                         select(i)=>{root.exact=i == 0;}}
-                    Label {text:root.exact ? "Uyumlu video doğrudan kopyalanır, gerekirse yeniden kodlanır." : "Başlangıç önceki, bitiş sonraki anahtar kareye genişletilebilir.";color:#acb6bd;height:20px;}
-                    Choice {caption:"Kalite";choices:["Normal","Yüksek"];active:root.exact ? (root.high ? 1 : 0) : -1;enabled:root.exact;select(i)=>{root.high=i == 1;}}
-                    Choice {caption:"Çözünürlük";choices:["Otomatik","720p","1080p"];active:root.exact ? root.resolution : -1;enabled:root.exact;select(i)=>{root.resolution=i;}}
-                    if root.multiple: Choice {caption:"Çıktı";choices:["Tek dosya","Ayrı dosyalar"];active:root.joined ? 0 : 1;select(i)=>{root.joined=i == 0;}}
+                    Label {text:root.exact ? "Klipra copies compatible video and re-encodes only when needed." : "Cuts may extend to the previous and next keyframes.";color:#acb6bd;height:20px;}
+                    Choice {caption:"Quality";choices:["Normal","High"];active:root.exact ? (root.high ? 1 : 0) : -1;enabled:root.exact;select(i)=>{root.high=i == 1;}}
+                    Choice {caption:"Resolution";choices:["Auto","720p","1080p"];active:root.exact ? root.resolution : -1;enabled:root.exact;select(i)=>{root.resolution=i;}}
+                    if root.multiple: Choice {caption:"Output";choices:["Single file","Separate files"];active:root.joined ? 0 : 1;select(i)=>{root.joined=i == 0;}}
                     HorizontalLayout {height:30px;spacing:5px;
-                        Label {text:"Kayıt yolu";width:120px;color:#c5cbd0;}
+                        Label {text:"Save to";width:120px;color:#c5cbd0;}
                         Rectangle {background:#121416;border-radius:6px;border-color:#393d40;border-width:1px;horizontal-stretch:1;
                             accessible-role:text;accessible-label:root.destination;
                             Label {x:9px;width:parent.width - 18px - tail.width;text:root.output-folder;font-size:13px * Typography.scale;color:#c5cbd0;}
@@ -470,11 +475,11 @@ export component App inherits Window {
                                 full := Label {x:9px;width:parent.width - 18px;text:root.destination;wrap:char-wrap;font-size:13px * Typography.scale;}
                             }
                         }
-                        Btn {label:"Gözat";width:74px;tap=>{root.action("browse",0);}}
+                        Btn {label:"Browse";width:74px;tap=>{root.action("browse",0);}}
                     }
                 }
                 if root.busy: VerticalLayout {spacing:7px;
-                    Label {text:root.cancelling ? "Geçici dosyalar temizleniyor…" : root.progress == 0 ? "Hazırlanıyor…" : "%" + root.progress; height:21px;}
+                    Label {text:root.cancelling ? "Removing temporary files…" : root.progress == 0 ? "Preparing…" : root.progress + "%"; height:21px;}
                     Rectangle {height:5px;border-radius:3px;background:#3a4244;
                         Rectangle {x:0px;width:parent.width * root.progress / 100;background:#60e7c4;border-radius:3px;}
                     }
@@ -484,13 +489,13 @@ export component App inherits Window {
                         Label {x:10px;width:parent.width - 20px;text:root.destination;wrap:char-wrap; font-size:13px * Typography.scale;}
                     }
                 }
-                if root.options: Label {text:root.export-note == "" ? (root.rows.length > 1 && !root.joined ? "Dosyalar numaralandırılır. Mevcut dosyaların üzerine yazılmaz." : "Mevcut dosyaların üzerine yazılmaz.") : root.export-note;
+                if root.options: Label {text:root.export-note == "" ? (root.rows.length > 1 && !root.joined ? "Files are numbered. Existing files will not be overwritten." : "Existing files will not be overwritten.") : root.export-note;
                     color:root.export-note == "" ? #b7bec2 : #ffa58c;wrap:word-wrap;height:36px;}
                 HorizontalLayout {height:35px;spacing:8px;
                     Rectangle {}
-                    Btn {label:root.done || (root.direct && !root.busy) ? "Kapat" : "İptal";enabled:!root.cancelling;width:92px;tap=>{root.action("dismiss",0);}}
-                    if root.done: Btn {label:root.rows.length > 1 && !root.joined ? "İlk dosyayı aç" : "Dosyayı aç";width:120px;tap=>{root.action("file",0);}}
-                    if !root.busy: Btn {label:root.done ? "Klasörü aç" : root.direct ? "Seçenekler…" : "Kaydı başlat";glyph:root.done ? "open" : "export";accent:true;width:148px;tap=>{root.action(root.done ? "folder" : root.direct ? "options" : "start",0);}}
+                    Btn {label:root.done || (root.direct && !root.busy) ? "Close" : "Cancel";enabled:!root.cancelling;width:92px;tap=>{root.action("dismiss",0);}}
+                    if root.done: Btn {label:root.rows.length > 1 && !root.joined ? "Open first file" : "Open file";width:120px;tap=>{root.action("file",0);}}
+                    if !root.busy: Btn {label:root.done ? "Open folder" : root.direct ? "Options…" : "Start export";glyph:root.done ? "open" : "export";accent:true;width:148px;tap=>{root.action(root.done ? "folder" : root.direct ? "options" : "start",0);}}
                 }
             }
         }

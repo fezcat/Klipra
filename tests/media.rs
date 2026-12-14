@@ -113,7 +113,7 @@ fn current_selection_progress_cancel_and_resolution() {
         },
     );
     eprintln!("active cancel {history:?} = {result:?}");
-    assert_eq!(result.unwrap_err(), "Kayıt iptal edildi.");
+    assert_eq!(result.unwrap_err(), "Export cancelled.");
     assert!(!out.exists());
     assert!(!fs::read_dir(&dir).unwrap().any(|e| {
         e.unwrap()
@@ -263,7 +263,7 @@ fn joined_expansion_preserves_timeline() {
 fn synthetic_media() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("target")
-        .join(format!("Medya 'Örnek' {}", std::process::id()));
+        .join(format!("Media 'Café' {}", std::process::id()));
     fs::create_dir(&dir).unwrap();
     let a = fixture(&dir.join("a.mp4"), "320x180", true);
     let b = fixture(&dir.join("b.mp4"), "180x240", false);

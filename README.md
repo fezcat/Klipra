@@ -6,29 +6,27 @@ Klipra is a compact video trimmer for Windows x64, built with Rust and Slint. Tr
 
 ## Trim a video
 
-The interface is in Turkish. The steps below use the labels shown in the app.
+1. Drop a video into the window or choose **Add video**.
+2. Drag the selection handles on the timeline to set the start and end. For a single cut, leave **Clips** empty. For multiple cuts, choose **Add clip** for each range. Once the list has entries, only those clips are exported.
+3. Choose **Save losslessly** to copy the original streams without re-encoding. The output may start earlier or end later to align with keyframes.
+4. When the export finishes, choose **Open folder** to find your files.
 
-1. Drop a video into the window or choose **Video ekle** (Add video).
-2. Drag the selection handles on the timeline to set the start and end. For a single cut, leave **Bölümler** (Clips) empty. For multiple cuts, choose **Bölüm ekle** (Add clip) for each range. Once the list has entries, only the listed clips are exported.
-3. Choose **Kayıpsız kaydet** (Save losslessly) to copy the original streams without re-encoding. The output may start earlier or end later to align with keyframes.
-4. When the export finishes, choose **Klasörü aç** (Open folder) to find your files.
-
-To resume editing later, use **Projeyi kaydet** (Save project) and **Proje aç** (Open project). Keep the original videos in place.
+To resume editing later, use **Save project** and **Open project**. Keep the original videos in place.
 
 ## Export options
 
-Open **Seçenekler…** (Options) to choose MP4, MKV, or MOV and set the output location.
+Open **Options…** to choose MP4, MKV, or MOV and set the output location.
 
 ![Klipra export options for format, cut mode, quality, resolution, and destination](docs/images/export.png)
 
 | Goal | Setting |
 | --- | --- |
-| Keep the selected boundaries | **Kesim → Kesin** (Exact). Klipra re-encodes when needed. |
-| Copy streams without re-encoding | **Kesim → Kayıpsız** (Lossless). Joining clips requires compatible streams. |
-| Combine multiple clips | **Çıktı → Tek dosya** (One file) |
-| Save numbered clips individually | **Çıktı → Ayrı dosyalar** (Separate files) |
+| Keep the selected boundaries | **Cut mode → Exact**. Klipra re-encodes when needed. |
+| Copy streams without re-encoding | **Cut mode → Lossless**. Joining clips requires compatible streams. |
+| Combine multiple clips | **Output → Single file** |
+| Save numbered clips individually | **Output → Separate files** |
 
-Choose **Gözat** (Browse) to set the destination, then **Kaydı başlat** (Start export). Klipra leaves existing files untouched.
+Choose **Browse** to set the destination, then **Start export**. Klipra leaves existing files untouched.
 
 ## Build and run on Windows x64
 

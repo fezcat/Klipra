@@ -93,7 +93,7 @@ impl Target<'_> {
                 Arc::from(clips),
                 if u.get_draft() {
                     format!(
-                        "{}   ·   Yalnızca listedeki bölümler kaydedilecek.",
+                        "{}   ·   Only the listed clips will be exported.",
                         u.get_summary()
                     )
                     .into()
@@ -353,7 +353,9 @@ impl Editor {
                     .iter()
                     .any(|(path, info)| *path == c.path && c.end < info.duration - 0.0005);
         }
-        self.list_summary = format!("{} bölüm  ·  {}", self.clips.len(), time(total)).into();
+        let count = self.clips.len();
+        let unit = if count == 1 { "clip" } else { "clips" };
+        self.list_summary = format!("{count} {unit}  ·  {}", time(total)).into();
     }
     fn update(&self, u: &App) {
         let d = self.d();
@@ -364,7 +366,7 @@ impl Editor {
         let (summary, draft, trimmed) = match self.target() {
             Target::Empty => (SharedString::default(), false, false),
             Target::Selection(_) => (
-                format!("Geçerli seçim  ·  {}", time(self.end - self.start)).into(),
+                format!("Current selection  ·  {}", time(self.end - self.start)).into(),
                 false,
                 self.start > 0. || self.end < d - 0.0005,
             ),
@@ -460,7 +462,7 @@ impl Editor {
         let d = info.duration;
         let (a, b) = range.unwrap_or((0., d));
         if !info.unchanged(path) {
-            return Err("Kaynak değişti veya taşındı. Yeniden ekleyin.".into());
+            return Err("The source file changed or moved. Add it again.".into());
         }
         let fresh = self.player.is_none();
         let same = self.player.as_ref().is_some_and(|p| p.matches(path));
@@ -510,7 +512,7 @@ impl Editor {
                 info.width,
                 info.height,
                 info.fps,
-                if info.audio { "" } else { "  ·  Sessiz" }
+                if info.audio { "" } else { "  ·  No audio" }
             )
             .into(),
         );
@@ -519,7 +521,7 @@ impl Editor {
         u.set_ready(true);
         u.set_status(
             format!(
-                "{}  ·  Başlangıç ve bitiş saatlerine tıklayarak oynatma konumunu seçebilirsiniz.",
+                "{}  ·  Click the Start or End time to jump to that point.",
                 name(path)
             )
             .into(),
@@ -539,12 +541,12 @@ impl Editor {
             let pr: Project =
                 serde_json::from_slice(&std::fs::read(path).map_err(err)?).map_err(err)?;
             if pr.version != 1 {
-                return Err("Proje sürümü desteklenmiyor.".into());
+                return Err("This project version is not supported.".into());
             }
             let mut sources = vec![];
             for p in pr.sources {
                 if !p.is_absolute() || !p.is_file() {
-                    return Err(format!("Kaynak bulunamadı · {}", p.display()));
+                    return Err(format!("Source file not found · {}", p.display()));
                 }
                 sources.push((p.clone(), media::probe(&p)?));
             }
@@ -555,7 +557,7 @@ impl Editor {
                         && c.end > c.start
                         && c.end <= info.duration + 0.000001
                 }) {
-                    return Err("Projedeki bölüm aralığı geçersiz.".into());
+                    return Err("The project contains an invalid clip range.".into());
                 }
             }
             let i = sources
@@ -581,11 +583,11 @@ impl Editor {
             *self = next;
             u.set_joined(pr.joined);
             u.set_exact(pr.exact);
-            u.set_status("Proje açıldı.".into());
+            u.set_status("Project opened.".into());
             return Ok(());
         }
         if !path.is_file() {
-            return Err("Dosya bulunamadı.".into());
+            return Err("File not found.".into());
         }
         if let Some(i) = self.sources.iter().position(|s| s.0 == path) {
             return self.select(u, i, None, work);
@@ -627,7 +629,7 @@ impl Editor {
         } else {
             "mp4"
         };
-        let suffix = if direct { "kayipsiz" } else { "kesim" };
+        let suffix = if direct { "lossless" } else { "cut" };
         let mut base = format!("{stem}-{suffix}");
         let mut n = 1;
         // Separate exports append a three-digit index. Check every derived name.
@@ -661,7 +663,7 @@ impl Editor {
             {
                 flag.store(true, Ordering::Release);
                 u.set_phase(ExportPhase::Cancelling);
-                u.set_status("Kayıt iptal ediliyor…".into());
+                u.set_status("Cancelling export…".into());
             }
             return Ok(());
         }
@@ -700,6 +702,7 @@ impl Editor {
                 let path = PathBuf::from(u.get_destination().as_str());
                 let ext = extension(u);
                 let mut dialog = FileDialog::new()
+                    .set_title("Save video")
                     .add_filter(ext.to_uppercase(), &[ext])
                     .set_file_name(name(&path));
                 if let Some(directory) = path.parent() {
@@ -714,7 +717,7 @@ impl Editor {
             "start" => {
                 let clips = self.export_clips.clone();
                 if clips.is_empty() {
-                    return Err("Kaydedilecek video bulunamadı.".into());
+                    return Err("No video to export.".into());
                 }
                 let out = PathBuf::from(u.get_destination().as_str());
                 let exact = !u.get_direct() && u.get_exact();
@@ -741,7 +744,7 @@ impl Editor {
                             };
                             if out.parent().is_some_and(|p| !p.is_dir()) {
                                 return Err(
-                                    "Kayıt klasörü bulunamadı. “Gözat” ile başka bir klasör seçin."
+                                    "Output folder not found. Click Browse to choose another folder."
                                         .into(),
                                 );
                             }
@@ -758,7 +761,7 @@ impl Editor {
                                 progress,
                             )
                         }))
-                        .unwrap_or_else(|_| Err("Kayıt işlemi beklenmedik biçimde durdu.".into()));
+                        .unwrap_or_else(|_| Err("The export stopped unexpectedly.".into()));
                         let _ = tx.send(Msg::Export(result));
                     })
                     .map_err(err)?;
@@ -766,7 +769,7 @@ impl Editor {
                 u.set_export_note("".into());
                 u.set_progress(0);
                 u.set_phase(ExportPhase::Running);
-                u.set_status(format!("Kaydediliyor · {}", u.get_destination()).into());
+                u.set_status(format!("Exporting · {}", u.get_destination()).into());
             }
             _ => (),
         }
@@ -801,7 +804,7 @@ impl Editor {
                             selected: if span.len() == 1 {
                                 range(&self.export_clips[span.start])
                             } else {
-                                format!("{} bölüm birlikte", span.len())
+                                format!("{} clips combined", span.len())
                             }
                             .into(),
                             saved: range(saved).into(),
@@ -811,23 +814,18 @@ impl Editor {
                 }
                 u.set_progress(100);
                 u.set_destination(paths[0].to_string_lossy().as_ref().into());
+                let count = paths.len();
+                let unit = if count == 1 { "file" } else { "files" };
                 u.set_export_scope(
-                    format!("{} dosya  ·  Toplam süre {}", paths.len(), time(duration)).into(),
+                    format!("{count} {unit}  ·  Total duration {}", time(duration)).into(),
                 );
-                u.set_status(
-                    format!(
-                        "Kaydedildi · {} dosya · {}",
-                        paths.len(),
-                        paths[0].display()
-                    )
-                    .into(),
-                );
+                u.set_status(format!("Saved · {count} {unit} · {}", paths[0].display()).into());
                 u.set_phase(ExportPhase::Success);
             }
             other => {
                 let note = other
                     .err()
-                    .unwrap_or_else(|| "Çıktı dosyası oluşturulamadı.".into());
+                    .unwrap_or_else(|| "Could not create the output file.".into());
                 u.set_progress(0);
                 u.set_status(note.clone().into());
                 u.set_export_note(note.into());
@@ -863,14 +861,16 @@ impl Editor {
             "add" | "project" => {
                 let files = if op == "project" {
                     FileDialog::new()
-                        .add_filter("Klipra Rust", &["kliprar"])
+                        .set_title("Open project")
+                        .add_filter("Klipra projects", &["kliprar"])
                         .pick_file()
                         .into_iter()
                         .collect()
                 } else {
                     FileDialog::new()
+                        .set_title("Add video")
                         .add_filter(
-                            "Video",
+                            "Video files",
                             &[
                                 "mp4", "mov", "mkv", "webm", "m4v", "ts", "avi", "mts", "m2ts",
                             ],
@@ -885,12 +885,13 @@ impl Editor {
             _ if !u.get_ready() => (),
             "save" => {
                 if let Some(path) = FileDialog::new()
-                    .add_filter("Klipra Rust", &["kliprar"])
-                    .set_file_name("Proje.kliprar")
+                    .set_title("Save project")
+                    .add_filter("Klipra projects", &["kliprar"])
+                    .set_file_name("Project.kliprar")
                     .save_file()
                 {
                     if path.extension().is_none_or(|x| x != "kliprar") {
-                        return Err("Proje uzantısı .kliprar olmalıdır.".into());
+                        return Err("Project files must use the .kliprar extension.".into());
                     }
                     let project = Project {
                         version: 1,
@@ -901,7 +902,7 @@ impl Editor {
                         exact: u.get_exact(),
                     };
                     save_project(&path, &project)?;
-                    u.set_status(format!("Proje kaydedildi · {}", path.display()).into());
+                    u.set_status(format!("Project saved · {}", path.display()).into());
                 }
             }
             "export" | "lossless" => {
@@ -917,7 +918,7 @@ impl Editor {
             "remove" if i < self.sources.len() => {
                 let path = &self.sources[i].0;
                 if self.clips.iter().any(|c| c.path == *path) {
-                    return Err("Önce bu kaynağa ait bölümleri silin.".into());
+                    return Err("Remove all clips from this source first.".into());
                 }
                 // Open the replacement before changing the source collection.
                 // A missing replacement must not leave the editor without a player.
@@ -949,7 +950,7 @@ impl Editor {
                     u.set_preview(Image::default());
                     u.set_sources(ModelRc::default());
                     u.set_info("".into());
-                    u.set_status("Hazır".into());
+                    u.set_status("Ready".into());
                     self.clock(u, 0.);
                     self.update(u);
                     self.show_film(u);
@@ -989,7 +990,7 @@ impl Editor {
                 self.index_list();
                 self.rows(u);
                 self.update(u);
-                u.set_status("Hazır".into());
+                u.set_status("Ready".into());
             }
             "activate" if i < self.clips.len() => {
                 let c = &self.clips[i];
@@ -1125,7 +1126,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let (work, jobs) = mpsc::channel();
     let result = tx.clone();
     std::thread::spawn(move || film_worker(jobs, result));
-    u.set_status("Hazır".into());
+    u.set_status("Ready".into());
     state.borrow_mut().clock(&u, 0.);
     state.borrow().update(&u);
     let s = state.clone();
@@ -1215,7 +1216,7 @@ fn main() -> Result<(), slint::PlatformError> {
     u.window().on_close_requested(move || {
         if w.unwrap().get_busy() {
             w.unwrap()
-                .set_status("Kayıt tamamlandığında pencereyi kapatabilirsiniz.".into());
+                .set_status("You can close the window when the export finishes.".into());
             slint::CloseRequestResponse::KeepWindowShown
         } else {
             slint::CloseRequestResponse::HideWindow

@@ -47,7 +47,7 @@ macro_rules! api {
 }
 fn check(n: i32) -> Result<(), String> {
     if n < 0 {
-        Err(format!("Oynatıcı hatası ({n})"))
+        Err(format!("Player error ({n})"))
     } else {
         Ok(())
     }
@@ -58,12 +58,12 @@ impl Player {
             .map_err(|e| e.to_string())?
             .with_file_name("libmpv-2.dll");
         unsafe {
-            let lib = Library::new(dll).map_err(|e| format!("libmpv-2.dll yüklenemedi. {e}"))?;
+            let lib = Library::new(dll).map_err(|e| format!("Could not load libmpv-2.dll. {e}"))?;
             let handle = lib
                 .get::<unsafe extern "C" fn() -> Ptr>(b"mpv_create")
                 .map_err(|e| e.to_string())?();
             if handle.is_null() {
-                return Err("Oynatıcı açılamadı".into());
+                return Err("Could not start the player.".into());
             }
             let mut s = Self {
                 path: path.to_owned(),
@@ -255,7 +255,7 @@ impl Player {
                     }
                     5 => check(ev.error)?,
                     7 if !ev.data.is_null() && *ev.data.cast::<i32>() == 4 => {
-                        return Err("Önizleme açılamadı.".into());
+                        return Err("Could not open the preview.".into());
                     }
                     _ => (),
                 }

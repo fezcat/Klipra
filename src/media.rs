@@ -46,7 +46,7 @@ pub fn tool(name: &str) -> PathBuf {
     if let Some(dir) = std::env::var_os("KLIPRA_RUNTIME_DIR") {
         return PathBuf::from(dir).join("tools").join(name);
     }
-    let exe = std::env::current_exe().expect("Program yolu");
+    let exe = std::env::current_exe().expect("Could not locate the application");
     exe.parent().unwrap().join("tools").join(name)
 }
 
@@ -67,7 +67,7 @@ fn ffmpeg() -> Command {
 }
 fn check(cancel: &AtomicBool) -> Result<()> {
     if cancel.load(Ordering::Relaxed) {
-        Err("Kayıt iptal edildi.".into())
+        Err("Export cancelled.".into())
     } else {
         Ok(())
     }
@@ -149,7 +149,7 @@ fn capture(
                 let _ = child.kill();
                 let _ = child.wait();
                 check(cancel)?;
-                return Err("Medya işlemi ilerlemediği için durduruldu.".into());
+                return Err("Media processing stopped because it timed out.".into());
             }
             match child.try_wait() {
                 Ok(Some(status)) => break status,
@@ -161,10 +161,10 @@ fn capture(
                 }
             }
         };
-        let message = errors.join().map_err(|_| "Hata çıktısı okunamadı.")?;
+        let message = errors.join().map_err(|_| "Could not read the error log.")?;
         let data = out
             .join()
-            .map_err(|_| "Medya çıktısı okunamadı.")?
+            .map_err(|_| "Could not read the media output.")?
             .map_err(err)?;
         check(cancel)?;
         if !status.success() {
@@ -182,7 +182,7 @@ fn capture(
 fn stamp(path: &Path) -> Result<(u64, SystemTime)> {
     let meta = fs::metadata(path).map_err(err)?;
     if !meta.is_file() {
-        return Err("Yerel dosya gerekli.".into());
+        return Err("Choose a local file.".into());
     }
     Ok((meta.len(), meta.modified().map_err(err)?))
 }
@@ -198,15 +198,18 @@ fn probe_job(path: &Path, cancel: &AtomicBool) -> Result<Info> {
         "-show_entries","format=duration,start_time,format_name:stream=codec_type,codec_name,width,height,pix_fmt,profile,level,time_base,sample_aspect_ratio,avg_frame_rate,r_frame_rate,sample_rate,channels,channel_layout,extradata_hash,color_space,color_transfer,color_primaries,color_range,duration:stream_side_data=rotation:stream_disposition=attached_pic",
         "-i"]).arg(path),cancel,None)?;
     let data: Value = serde_json::from_slice(&bytes).map_err(err)?;
-    let mut tracks = data["streams"].as_array().ok_or("Akış yok.")?.clone();
+    let mut tracks = data["streams"]
+        .as_array()
+        .ok_or("No media streams found.")?
+        .clone();
     let v = tracks
         .iter()
         .find(|t| t["codec_type"] == "video" && t["disposition"]["attached_pic"] != 1)
-        .ok_or("Video bulunamadı.")?;
+        .ok_or("No video stream found.")?;
     let mut width = v["width"].as_u64().unwrap_or(0) as u32;
     let mut height = v["height"].as_u64().unwrap_or(0) as u32;
     if width == 0 || height == 0 {
-        return Err("Geçersiz video boyutu.".into());
+        return Err("Invalid video dimensions.".into());
     }
     if v["side_data_list"][0]["rotation"].as_i64().unwrap_or(0) % 180 != 0 {
         std::mem::swap(&mut width, &mut height)
@@ -222,7 +225,7 @@ fn probe_job(path: &Path, cancel: &AtomicBool) -> Result<Info> {
     let duration = number(&data["format"]["duration"])
         .or_else(|| number(&v["duration"]))
         .filter(|n| *n > 0.)
-        .ok_or("Video süresi okunamadı.")?;
+        .ok_or("Could not read the video duration.")?;
     for t in &mut tracks {
         if let Some(fields) = t.as_object_mut() {
             fields.remove("duration");
@@ -328,11 +331,11 @@ fn keyframes(path: &Path, info: &Info, cancel: &AtomicBool) -> Result<Vec<f64>> 
         .find(|t| t["codec_type"] == "video" && t["disposition"]["attached_pic"] != 1)
         .and_then(|v| v["time_base"].as_str())
         .and_then(|t| t.split_once('/'))
-        .ok_or("Video zaman tabanı okunamadı.")?;
+        .ok_or("Could not read the video time base.")?;
     let n = n.parse::<u32>().map_err(err)?;
     let d = d.parse::<u32>().map_err(err)?;
     if n == 0 || d == 0 {
-        return Err("Video zaman tabanı geçersiz.".into());
+        return Err("Invalid video time base.".into());
     }
     let bytes = capture(
         command("ffprobe.exe")
@@ -362,9 +365,7 @@ fn keyframes(path: &Path, info: &Info, cancel: &AtomicBool) -> Result<Vec<f64>> 
         .filter(|&t| t >= 0. && t < info.duration)
         .collect();
     if keys.is_empty() {
-        return Err(
-            "Kayıpsız kesim için geçerli anahtar kare bulunamadı. Kesin kesimi kullanın.".into(),
-        );
+        return Err("No valid keyframes found for a lossless cut. Choose Exact.".into());
     }
     keys.sort_unstable_by(f64::total_cmp);
     keys.dedup();
@@ -392,7 +393,7 @@ fn plan(clips: &[Clip], options: SaveOptions, cancel: &AtomicBool) -> Result<Pla
             || c.end <= c.start
             || c.end > info.duration + 0.001
         {
-            return Err("Geçersiz kesim aralığı.".into());
+            return Err("Invalid clip range.".into());
         }
         c.end = c.end.min(info.duration);
         if !options.exact && (c.start != 0. || c.end != info.duration) {
@@ -445,7 +446,7 @@ fn verify(
         || (m.duration - duration).abs() > 0.12 + 2. / m.fps
     {
         return Err(format!(
-            "Çıktı denetimi başarısız. {}×{} • {:.3} / {:.3} sn",
+            "Output verification failed. {}×{} • {:.3} s (expected {:.3} s)",
             m.width, m.height, m.duration, duration
         ));
     }
@@ -504,7 +505,7 @@ impl Job<'_> {
         }
         drop(writer);
         if copied != source.stamp.0 || stamp(dst)?.0 != copied {
-            return Err("Kaynağın tam kopyası doğrulanamadı.".into());
+            return Err("Could not verify that the copy matches the source.".into());
         }
         self.done += source.duration;
         self.output_duration += verify(
@@ -555,7 +556,7 @@ fn render(
         if !exact {
             if m.tracks != first.tracks {
                 return Err(
-                    "Akışlar veya tuval kayıpsız kopyaya uygun değil. Kesin kesim seçin.".into(),
+                    "These clips have incompatible streams or dimensions. Choose Exact.".into(),
                 );
             }
             if !job.aligned {
@@ -565,7 +566,7 @@ fn render(
                         Entry::Vacant(entry) => *entry.insert(is_keyframe(c, m, t, job.cancel)?),
                     };
                     if !aligned {
-                        return Err("Kare hassasiyetli kodlama gerekiyor.".into());
+                        return Err("This cut requires frame-accurate encoding.".into());
                     }
                 }
             }
@@ -723,7 +724,7 @@ fn render(
                     a["codec_type"] != b["codec_type"] || a["codec_name"] != b["codec_name"]
                 }))
         {
-            return Err("Kopyada akış kaybı.".into());
+            return Err("A media stream was lost while copying.".into());
         }
         if clips.len() == 1 {
             job.output_duration += result.duration;
@@ -750,7 +751,7 @@ fn render(
         job.encode(join.arg(target), total, 0.1)?;
         let output = verify(target, (w, h), audio, total, job.cancel)?;
         if !exact && output.tracks.len() != first.tracks.len() {
-            return Err("Birleştirme sırasında akış kaybı.".into());
+            return Err("A media stream was lost while joining clips.".into());
         }
         job.output_duration += output.duration;
     }
@@ -794,13 +795,13 @@ pub fn save(
         high,
     } = options;
     if !matches!(height, 0 | 720 | 1080) {
-        return Err("Geçersiz çözünürlük.".into());
+        return Err("Invalid resolution.".into());
     }
     if !exact && height != 0 {
-        return Err("Çözünürlük değişikliği için kesin kesimi seçin.".into());
+        return Err("Choose Exact to change the resolution.".into());
     }
     if clips.is_empty() {
-        return Err("Klip seçin.".into());
+        return Err("Select a clip.".into());
     }
     let output = std::path::absolute(output).map_err(err)?;
     let ext = output
@@ -809,7 +810,7 @@ pub fn save(
         .unwrap_or("")
         .to_ascii_lowercase();
     if !matches!(ext.as_str(), "mp4" | "mkv" | "mov" | "webm" | "ts" | "m4v") {
-        return Err("Desteklenmeyen çıktı uzantısı.".into());
+        return Err("Unsupported output file extension.".into());
     }
     let stem = output.file_stem().unwrap().to_string_lossy();
     let count = if separate { clips.len() } else { 1 };
@@ -824,7 +825,7 @@ pub fn save(
         .collect();
     for path in &outputs {
         if path.try_exists().map_err(err)? {
-            return Err(format!("Dosya zaten var • {}", path.display()));
+            return Err(format!("File already exists • {}", path.display()));
         }
     }
     let Plan {
@@ -849,7 +850,7 @@ pub fn save(
     };
     job.report(2);
     check(cancel)?;
-    let work = Workspace::new(output.parent().ok_or("Çıktı klasörü gerekli.")?)?;
+    let work = Workspace::new(output.parent().ok_or("Choose an output folder.")?)?;
     let mut staged = Vec::new();
     for i in 0..count {
         let file = work.0.join(format!("ready{i}.{ext}"));
@@ -904,14 +905,17 @@ pub fn save(
     }
     for (path, info) in sources {
         if !info.unchanged(&path) {
-            return Err("Kaynak işlem sırasında değişti.".into());
+            return Err("The source file changed during export.".into());
         }
     }
     job.report(99);
     check(cancel)?;
     // Publish only verified files without replacing a concurrent writer.
     for (i, (src, dst)) in staged.iter().zip(&outputs).enumerate() {
-        publish(src, dst).map_err(|e| format!("{i} dosya kaydedildi. {} • {e}", dst.display()))?;
+        publish(src, dst).map_err(|e| {
+            let unit = if i == 1 { "file" } else { "files" };
+            format!("{i} {unit} saved. Could not save {} • {e}", dst.display())
+        })?;
     }
     job.report(100);
     Ok(Saved {
